@@ -1,20 +1,6 @@
 package net.citizensnpcs.nms.v1_20_R1.entity;
 
-import java.io.IOException;
-import java.lang.invoke.MethodHandle;
-import java.net.Socket;
-import java.util.List;
-
-import org.bukkit.Bukkit;
-import org.bukkit.craftbukkit.v1_20_R1.CraftServer;
-import org.bukkit.craftbukkit.v1_20_R1.entity.CraftPlayer;
-import org.bukkit.entity.Player;
-import org.bukkit.metadata.MetadataValue;
-import org.bukkit.plugin.Plugin;
-import org.bukkit.util.Vector;
-
 import com.mojang.authlib.GameProfile;
-
 import net.citizensnpcs.Settings.Setting;
 import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
@@ -56,6 +42,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.bukkit.Bukkit;
+import org.bukkit.craftbukkit.v1_20_R1.CraftServer;
+import org.bukkit.craftbukkit.v1_20_R1.entity.CraftPlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.metadata.MetadataValue;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.util.Vector;
+
+import java.io.IOException;
+import java.lang.invoke.MethodHandle;
+import java.net.Socket;
+import java.util.List;
 
 public class EntityHumanNPC extends ServerPlayer implements NPCHolder, SkinnableEntity, ForwardingMobAI {
     private MobAI ai;
@@ -353,7 +351,56 @@ public class EntityHumanNPC extends ServerPlayer implements NPCHolder, Skinnable
 
     @Override
     public void tick() {
-        super.tick();
+        if (this.joining) {
+            this.joining = false;
+        }
+
+        this.gameMode.tick();
+        // DOTWORK start - NPC에게 불필요한 로직 삭제
+        // this.getWardenSpawnTracker().get().tick();
+        // DOTWORK end - NPC에게 불필요한 로직 삭제
+
+        --this.spawnInvulnerableTime;
+        if (this.invulnerableTime > 0) {
+            --this.invulnerableTime;
+        }
+
+        // DOTWORK start - NPC에게 불필요한 로직 삭제
+        /*
+        this.containerMenu.broadcastChanges();
+        if (!this.level().isClientSide && !this.containerMenu.stillValid(this)) {
+            this.closeContainer();
+            this.containerMenu = this.inventoryMenu;
+        }
+         */
+        // DOTWORK end - NPC에게 불필요한 로직 삭제
+
+        Entity entity = this.getCamera();
+        if (entity != this) {
+            if (entity.isAlive()) {
+                this.absMoveTo(entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
+                this.serverLevel().getChunkSource().move(this);
+                if (this.wantsToStopRiding()) {
+                    this.setCamera(this);
+                }
+            } else {
+                this.setCamera(this);
+            }
+        }
+
+        // DOTWORK start - NPC에게 불필요한 로직 삭제
+        /*
+        CriteriaTriggers.TICK.trigger(this);
+        if (this.levitationStartPos != null) {
+            CriteriaTriggers.LEVITATION.trigger(this, this.levitationStartPos, this.tickCount - this.levitationStartTime);
+        }
+         */
+        // DOTWORK end - NPC에게 불필요한 로직 삭제
+
+        this.trackStartFallingPosition();
+        this.trackEnteredOrExitedLavaOnVehicle();
+        this.getAdvancements().flushDirty(this);
+
         if (npc == null)
             return;
         Bukkit.getServer().getPluginManager().unsubscribeFromPermission("bukkit.broadcast.user", getBukkitEntity());
@@ -378,12 +425,21 @@ public class EntityHumanNPC extends ServerPlayer implements NPCHolder, Skinnable
 
     @Override
     public boolean updateFluidHeightAndDoFluidPushing(TagKey<Fluid> tagkey, double d0) {
+        /*
         Vec3 old = getDeltaMovement().add(0, 0, 0);
         boolean res = super.updateFluidHeightAndDoFluidPushing(tagkey, d0);
         if (!npc.isPushableByFluids()) {
             setDeltaMovement(old);
         }
         return res;
+         */
+
+        return false;
+    }
+
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing() {
+        return false;
     }
 
     private void updatePackets(boolean navigating) {
